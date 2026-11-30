@@ -1,0 +1,80 @@
+nextflow_process {
+
+    name "Test Process PYPGX_RUNNGSPIPELINE"
+    script "../main.nf"
+    config "./nextflow.config"
+    process "PYPGX_RUNNGSPIPELINE"
+
+    tag "modules"
+    tag "modules_nfcore"
+    tag "pypgx"
+    tag "pypgx/runngspipeline"
+    tag "untar"
+
+     setup {
+            nfcoreInitialise("${launchDir}/library/")
+            nfcoreInstall(
+                "${launchDir}/library/",
+                [
+                    "UNTAR",
+                ]
+            )
+            nfcoreLink("${launchDir}/library/", "${baseDir}/modules/")
+
+            run("UNTAR") {
+                script "../../../../nf-core/untar/main.nf"
+                process {
+                    """
+                    input[0] = [
+                        [id: 'resource_bundle'],
+                        file('/Users/jsteenbr/pypgx-bundle-0.25.0.tar.gz')
+                    ]
+                    """
+                }
+            }
+
+            PgxTableData.stageTables("${launchDir}/pgx_tables")
+    }
+
+    test("CYP2B6"){
+        setup {
+
+            run("PGXUTILS_GENERATETESTVCF") {
+                script "../../pgxutils/generate/testvcf/main.nf"
+                process {
+                    """
+                    input[0] = [ [ id: 'pgx_tables'], file("${launchDir}/pgx_tables") ]
+                    input[1] = "CYP2B6"
+                    """
+                }
+            }
+        }
+        when{
+            process {
+                """
+                input[0] = PGXUTILS_GENERATETESTVCF.out.vcf.join(PGXUTILS_GENERATETESTVCF.out.idx).map{meta, vcf, idx -> meta, vcf, idx, [], [], meta.id}
+                input[1] = UNTAR.out.untar // resource bundle
+                """
+            }
+        }
+        then {
+            def cols = ["C0", "Genotype", "Phenotype"]
+            def paths = path(process.out.results[0][1]).zip.extractAll()
+
+            def actual = paths.find { it.fileName.toString() == "data.tsv" }
+                .csv(sep: '\t').columns.subMap(cols)
+
+            def expected = path("/Users/jsteenbr/tools/DxNextflowTestData/Modules/pypgx/diplotype_vcfs/CYP2B6.simple.expected-results.tsv")
+                .csv(sep: '\t').columns.subMap(cols)
+
+            assertAll(
+                { assert process.success },
+                { assert actual == expected }
+            )
+        }
+        cleanup {
+            nfcoreUnlink("${launchDir}/library/", "${baseDir}/modules/")
+        }
+    }
+
+}
