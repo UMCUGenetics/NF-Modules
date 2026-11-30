@@ -11,8 +11,7 @@ nextflow_process {
     tag "pypgx/runngspipeline"
     tag "untar"
 
-    test("CYP2B6 alleles"){
-        setup {
+     setup {
             nfcoreInitialise("${launchDir}/library/")
             nfcoreInstall(
                 "${launchDir}/library/",
@@ -33,37 +32,49 @@ nextflow_process {
                     """
                 }
             }
-        }
 
+            PgxTableData.stageTables("${launchDir}/pgx_tables")
+    }
+
+    test("CYP2B6"){
+        setup {
+
+            run("PGXUTILS_GENERATETESTVCF") {
+                script "../../pgxutils/generate/testvcf/main.nf"
+                process {
+                    """
+                    input[0] = [ [ id: 'pgx_tables'], file("${launchDir}/pgx_tables") ]
+                    input[1] = "CYP2B6"
+                    """
+                }
+            }
+        }
         when{
             process {
                 """
-                input[0] = Channel.of([
-                [id: 'multisample_cy2b6'],
-                    file("/Users/jsteenbr/Nextcloud/Projects/pgx_tables_vcfs/all_genes/all-genes.diplotypes.vcf.gz"),
-                    file("/Users/jsteenbr/Nextcloud/Projects/pgx_tables_vcfs/all_genes/all-genes.diplotypes.vcf.gz.tbi"),
-                    [], //coverage
-                    [], //control_stats
-                    "CYP2B6"
-                ])
+                input[0] = PGXUTILS_GENERATETESTVCF.out.vcf.join(PGXUTILS_GENERATETESTVCF.out.idx).map{meta, vcf, idx -> meta, vcf, idx, [], [], meta.id}
                 input[1] = UNTAR.out.untar // resource bundle
                 """
             }
         }
         then {
-            def results = process.out.results[0][1]
-            // def zipFile = path(results).zip
-            // def paths = zipFile.extractAll()
-            // def metaFile = paths.find { it.getFileName().toString() == "metadata.txt" }
-            // def dataFile = paths.find { it.getFileName().toString() == "data.tsv" }
+            def cols = ["C0", "Genotype", "Phenotype"]
+            def paths = path(process.out.results[0][1]).zip.extractAll()
+
+            def actual = paths.find { it.fileName.toString() == "data.tsv" }
+                .csv(sep: '\t').columns.subMap(cols)
+
+            def expected = path("/Users/jsteenbr/tools/DxNextflowTestData/Modules/pypgx/diplotype_vcfs/CYP2B6.simple.expected-results.tsv")
+                .csv(sep: '\t').columns.subMap(cols)
 
             assertAll(
-                { assert process.success }
-
+                { assert process.success },
+                { assert actual == expected }
             )
         }
         cleanup {
             nfcoreUnlink("${launchDir}/library/", "${baseDir}/modules/")
         }
     }
+
 }
