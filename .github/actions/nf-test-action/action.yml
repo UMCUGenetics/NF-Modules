@@ -50,6 +50,11 @@ runs:
 
     - name: Set up apptainer
       uses: eWaterCycle/setup-apptainer@95b5c781df5f72fd2271cc3cff06904a09d2a087 # v3.0.0
+    - name: Create Nextflow apptainer dirs
+      run: mkdir -p "$NXF_SINGULARITY_LIBRARYDIR" "$NXF_SINGULARITY_CACHEDIR"
+      env:
+        NXF_SINGULARITY_LIBRARYDIR: ${{ github.workspace }}/.singularity
+        NXF_SINGULARITY_CACHEDIR: ${{ github.workspace }}/.singularity-cache
 
     - name: Run nf-test
       id: run-nf-test
