@@ -5,8 +5,8 @@ process DRAGEN {
     tag "${meta.id}"
     label 'process_fpga'
 
-    // Dragen 4.2.4-2 (F2 compatible container)
-    container '079623148045.dkr.ecr.eu-central-1.amazonaws.com/cp-prod/f1b7ad6a-11ac-4bc1-b705-b275ff2887ad:latest'
+    // Dragen 4.6.2
+    container '079623148045.dkr.ecr.eu-central-1.amazonaws.com/cp-prod/eed63783-a801-4697-9863-7ee44799be67:latest'
 
     input:
     tuple val(meta), path(r1_fastq), path(r2_fastq)
